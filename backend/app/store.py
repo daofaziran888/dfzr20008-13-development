@@ -8,6 +8,14 @@ from typing import Any
 
 from app.seed import SEED_ROWS
 
+# 联系人交接领域的支撑表：按业务请求惰性创建，不计入 18 个业务模块统计。
+SUPPORT_TABLES = {
+    "family_contact",
+    "contact_authorization",
+    "contact_attempt",
+    "supplement_question",
+}
+
 
 class Store:
     def __init__(self) -> None:
@@ -16,7 +24,7 @@ class Store:
         }
 
     def module_names(self) -> list[str]:
-        return sorted(self._tables)
+        return sorted(name for name in self._tables if name not in SUPPORT_TABLES)
 
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])

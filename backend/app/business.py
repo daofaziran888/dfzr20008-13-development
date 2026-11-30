@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app import contact_handoff
 from app.store import store
 
 # ============================================================================
@@ -482,6 +483,12 @@ def emergency_rescue_with_notify(elder_id: int, rescue_time: str,
     }
     notify_rows.append(notify)
 
+    # 开启第 1 轮联络：为当前紧急联系人建立联系授权回执，作为通知发送的核对依据。
+    opened = contact_handoff.open_rescue_round(elder, rescue, notify, round_no=1)
+    if not opened.get("ok"):
+        return {"ok": False, "message": str(opened.get("message", "授权回执建立失败"))}
+    receipt = opened["receipt"]
+
     # 更新健康档案
     elder_hfs = [
         h for h in store.rows("health_file")
@@ -498,6 +505,9 @@ def emergency_rescue_with_notify(elder_id: int, rescue_time: str,
         "message": "已记录紧急救助、通知家属并更新健康档案",
         "rescue_id": new_rid,
         "notify_id": new_nid,
+        "receipt_no": receipt["回执编号"],
+        "round": 1,
+        "handler": receipt["联系人姓名"],
         "response_time_ok": response_ok,
         "response_warning": "" if response_ok else f"响应时间 {response_minutes} 分钟超出标准（15分钟）",
     }

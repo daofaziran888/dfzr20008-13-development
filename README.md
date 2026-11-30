@@ -77,3 +77,26 @@ npm run dev
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
 
+## 紧急联系人交接与代办授权
+
+紧急救助联络中的联系人交接由独立领域模块 `backend/app/contact_handoff.py`
+承载，接口挂在 `/api/contact/*`，数据落在内存仓库的四张支撑表
+（`family_contact`、`contact_authorization`、`contact_attempt`、
+`supplement_question`），不计入 18 个业务模块统计。
+
+核心规则：
+
+- 救助开轮时为老人档案上的紧急联系人生成首轮**联系授权回执**（`AUTH-xxxx`），
+  家属通知执行「发送通知」动作前强制核对回执，无有效回执暂停发送。
+- 管家更换联系人（`/rescues/{id}/grant-proxy`）时取得新回执，旧回执失效并保留
+  来源回执编号，办理归属可经 `/rescues/{id}/authorizations` 与 `/trace` 核对。
+- 有授权的联系人只能处理明确交给本人的救助联络；同一号码不能为其他老人代办。
+- 同一轮联络始终只有一份有效确认：回执迟到或交接后原联系人的回复只作事实留存，
+  不能再认领本轮确认。
+- 实际拨打事实（`contact_attempt`）只追加不改写，原通知保留首次拨打的联系人与
+  当时结果，原通知编号（`FAMI-xxxx`）始终可追溯。
+- 待补问支持发送、暂扣、改派、交回：已发出的补问允许原联系人事后交回实际回复，
+  未发送的补问必须仍有有效接办人；下一轮联络（`/next-round`）由当前有效接办人领取。
+- `/api/contact/rescues/{id}/trace` 一次性核对：实际问过的人、每轮有效确认归属、
+  当前有效接办人与下一轮待办归属。
+
